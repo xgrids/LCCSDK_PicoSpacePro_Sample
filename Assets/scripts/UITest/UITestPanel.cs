@@ -4,6 +4,7 @@ using UnityEngine.Rendering.Universal;
 using UnityEngine.XR;
 
 // 测试面板：按钮点击反馈，并实时显示眼缓冲尺寸 / RenderScale / Overlay RT 尺寸
+// 点击任意按钮加载LCC场景；右手柄B按钮卸载场景并返回UI
 public class UITestPanel : MonoBehaviour
 {
     public string panelName;
@@ -15,6 +16,10 @@ public class UITestPanel : MonoBehaviour
     public TMP_InputField[] inputFields;
     [Tooltip("显示系统键盘状态")]
     public TMP_Text keyboardText;
+    [Tooltip("LCC渲染器，点击按钮时调用 LoadScene")]
+    public LCCRenderer lccRenderer;
+    [Tooltip("加载LCC场景时隐藏/卸载时显示的UI根节点")]
+    public GameObject uiPanelRoot;
 
     private int m_Clicks;
     private float m_NextInfo;
@@ -23,6 +28,13 @@ public class UITestPanel : MonoBehaviour
 
     void Start()
     {
+        // 注册LCC场景加载/卸载回调
+        if (lccRenderer != null)
+        {
+            lccRenderer.OnSceneLoaded += OnLCCSceneLoaded;
+            lccRenderer.OnSceneUnloaded += OnLCCSceneUnloaded;
+        }
+
         if (inputFields == null) return;
         foreach (var f in inputFields)
         {
@@ -35,6 +47,15 @@ public class UITestPanel : MonoBehaviour
             field.onEndEdit.AddListener(v => Log($"{n} endEdit: \"{v}\""));
             field.onDeselect.AddListener(_ => Log($"{n} deselect"));
             field.onTouchScreenKeyboardStatusChanged.AddListener(s => Log($"{n} keyboard status: {s}"));
+        }
+    }
+
+    void OnDestroy()
+    {
+        if (lccRenderer != null)
+        {
+            lccRenderer.OnSceneLoaded -= OnLCCSceneLoaded;
+            lccRenderer.OnSceneUnloaded -= OnLCCSceneUnloaded;
         }
     }
 
@@ -55,6 +76,27 @@ public class UITestPanel : MonoBehaviour
         m_Clicks++;
         if (statusText != null) statusText.text = $"[{panelName}] Clicked: {id}   (total {m_Clicks})";
         Debug.Log($"[UITestPanel] {panelName} clicked {id}");
+
+        // 点击任意按钮时加载LCC场景
+        if (lccRenderer != null && !lccRenderer.IsLoaded && !lccRenderer.IsLoading)
+        {
+            Log("正在加载LCC场景...");
+            lccRenderer.LoadScene();
+        }
+    }
+
+    // LCC场景加载完成 → 隐藏UI面板
+    private void OnLCCSceneLoaded()
+    {
+        Log("LCC场景加载完成，隐藏UI");
+        if (uiPanelRoot != null) uiPanelRoot.SetActive(false);
+    }
+
+    // LCC场景卸载完成 → 显示UI面板
+    private void OnLCCSceneUnloaded()
+    {
+        Log("LCC场景已卸载，显示UI");
+        if (uiPanelRoot != null) uiPanelRoot.SetActive(true);
     }
 
     // 注意：直接修改 URP Asset，编辑器里运行时改动会保留在资源上

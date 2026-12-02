@@ -88,3 +88,7 @@ Viewer_BurstDebugInformation_DoNotShip/tempburstlibs/armeabi-v7a/lib_burst_gener
 Assets/LCCCoreLib/Resources/LCCRenderEditor.shader.meta
 Assets/LCCCoreLib/Resources/PointsRender.shader.meta
 Assets/LCCCoreLib/Resources/rainbow.png.meta
+
+# Signing keys
+*.keystore
+*.jks
