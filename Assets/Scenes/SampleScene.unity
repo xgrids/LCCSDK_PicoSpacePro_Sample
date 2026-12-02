@@ -7223,7 +7223,7 @@ MonoBehaviour:
   - {fileID: 0}
   keyboardText: {fileID: 1952532916}
   lccRenderer: {fileID: 205400853}
-  uiPanelRoot: {fileID: 1382038282}
+  uiPanelRoot: {fileID: 1973317922}
 --- !u!223 &1973317925
 Canvas:
   m_ObjectHideFlags: 0

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using LCCCore;
+using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.Universal;
@@ -29,6 +30,11 @@ public class LCCRenderer : MonoBehaviour
     private InputDevice m_RightController;
     private bool m_BButtonPrev;
 
+    // 退出场景时恢复 XR Origin 位置和朝向
+    private XROrigin m_XROrigin;
+    private Vector3 m_SavedOriginPos;
+    private Quaternion m_SavedOriginRot;
+
     void Start()
     {
 #if UNITY_EDITOR
@@ -39,6 +45,7 @@ public class LCCRenderer : MonoBehaviour
         m_manager.SetPlatformType(PlatformType.PicoSP);
 #endif
         m_renderer = m_manager.GetRender(this.gameObject.transform);
+        m_XROrigin = FindFirstObjectByType<XROrigin>();
     }
 
     void Update()
@@ -64,6 +71,13 @@ public class LCCRenderer : MonoBehaviour
         if (m_renderer == null || m_isLoaded || m_isLoading) return;
         m_isLoading = true;
 
+        // 保存 XR Origin 位置和朝向，退出时恢复
+        if (m_XROrigin != null)
+        {
+            m_SavedOriginPos = m_XROrigin.transform.position;
+            m_SavedOriginRot = m_XROrigin.transform.rotation;
+        }
+
         OnLoadStarted?.Invoke();
 
         string path;
@@ -84,8 +98,24 @@ public class LCCRenderer : MonoBehaviour
         m_renderer.Unload();
         m_isLoaded = false;
         m_hasCollision = false;
-        Debug.Log("LCC场景已卸载");
-        OnSceneUnloaded?.Invoke();
+
+        // 恢复 XR Origin 到加载前的位置和朝向
+        if (m_XROrigin != null)
+            m_XROrigin.transform.SetPositionAndRotation(m_SavedOriginPos, m_SavedOriginRot);
+
+        Debug.Log("LCC场景已卸载，XR Origin 已恢复");
+        SafeInvoke(OnSceneUnloaded);
+    }
+
+    // 逐个调用委托，单个 handler 异常不阻塞后续 handler
+    private static void SafeInvoke(Action action)
+    {
+        if (action == null) return;
+        foreach (var d in action.GetInvocationList())
+        {
+            try { ((Action)d).Invoke(); }
+            catch (System.Exception e) { Debug.LogException(e); }
+        }
     }
 
     private void onProgress(float v)
@@ -95,13 +125,41 @@ public class LCCRenderer : MonoBehaviour
 
     private void onLoaded()
     {
-        m_manager.SetStartLod(3);
+        // 根据场景 meta 信息动态选择起始 LOD（目标：80万~160万 splats）
+        int startLod = CalculateStartLod();
+        m_manager.SetStartLod(startLod);
+
         m_renderer.SetEnvironment(false);
         m_hasCollision = m_renderer.SetColliderEnable(true);
-        Debug.Log($"Data loaded, collision: {m_hasCollision}");
+        Debug.Log($"Data loaded, startLod: {startLod}, collision: {m_hasCollision}");
         m_isLoaded = true;
         m_isLoading = false;
         OnSceneLoaded?.Invoke();
+    }
+
+    // PICO Space Pro 渲染能力约 80 万 splats，目标范围 80万~160万
+    private const int LOD_UPPER = 1600000;
+
+    private int CalculateStartLod()
+    {
+        SplatMeta meta;
+        if (!m_renderer.GetMeta(out meta) || meta.totalLevels <= 0)
+            return 0;
+
+        // 从最高精度往下找，第一个不超过设备上限的层级
+        for (int i = 0; i < meta.totalLevels; i++)
+        {
+            if (meta.lodSplats[i] <= LOD_UPPER)
+            {
+                Debug.Log($"[LCCRenderer] LOD{i} selected: {meta.lodSplats[i]} splats (totalLevels: {meta.totalLevels})");
+                return i;
+            }
+        }
+
+        // 所有层级都超过上限，使用最低精度
+        int last = meta.totalLevels - 1;
+        Debug.Log($"[LCCRenderer] All LODs exceed {LOD_UPPER}, fallback to LOD{last}: {meta.lodSplats[last]} splats");
+        return last;
     }
 
     private void onLoadError(string error)

@@ -40,6 +40,7 @@ public class LccLoadingEffect : MonoBehaviour
     [SerializeField] private float m_VfxMaxDistance = 60.0f;
 
     private GameObject m_LoadingGO;
+    private GameObject m_Cube;
     private TMP_Text m_Text;
     private Transform m_CameraTransform;
     private Vector3 m_AnchorPos;
@@ -87,8 +88,11 @@ public class LccLoadingEffect : MonoBehaviour
 
     void LateUpdate()
     {
-        if (m_LoadingGO != null && m_LoadingGO.activeSelf)
-            UpdatePose();
+        if (m_LoadingGO == null || !m_LoadingGO.activeSelf) return;
+        UpdatePose();
+        // 旋转立方体
+        if (m_Cube != null)
+            m_Cube.transform.Rotate(new Vector3(30f, 90f, 15f) * Time.deltaTime, Space.Self);
     }
 
     #region Loading Flow
@@ -125,15 +129,16 @@ public class LccLoadingEffect : MonoBehaviour
     private void OnSceneLoaded()
     {
         m_LoadCompleted = true;
+        // 数据上 GPU 后 SDK 可能重置 alpha，立即强制回 0，确保 indicator 消失前场景不可见
+        var manager = m_LccRenderer != null ? m_LccRenderer.Manager : null;
+        if (manager != null) manager.SetAlpha(0f);
     }
 
     private void OnSceneUnloaded()
     {
         m_Cancelled = true;
         HideLoading();
-        // 卸载时确保 alpha 恢复（下次加载会重新设为 0）
-        var manager = m_LccRenderer != null ? m_LccRenderer.Manager : null;
-        if (manager != null) manager.SetAlpha(1f);
+        // Unload 后数据已释放，不需要也不应该再调 SetAlpha
     }
 
     private IEnumerator LoadingRoutine()
@@ -306,9 +311,27 @@ public class LccLoadingEffect : MonoBehaviour
         m_LoadingGO = new GameObject("LCC_LoadingIndicator");
         m_LoadingGO.transform.SetParent(transform, false);
 
-        // 世界空间 Canvas
+        // 旋转立方体（位于锚点上方）
+        m_Cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        m_Cube.name = "LoadingCube";
+        m_Cube.transform.SetParent(m_LoadingGO.transform, false);
+        m_Cube.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+        m_Cube.transform.localScale = Vector3.one * 0.06f;
+        m_Cube.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+        var col = m_Cube.GetComponent<Collider>();
+        if (col != null) Destroy(col);
+        var cubeRenderer = m_Cube.GetComponent<MeshRenderer>();
+        if (cubeRenderer != null)
+        {
+            var mat = new Material(cubeRenderer.sharedMaterial);
+            mat.color = new Color(0.4f, 0.75f, 1f);
+            cubeRenderer.material = mat;
+        }
+
+        // 世界空间 Canvas（位于锚点下方）
         var canvasGO = new GameObject("LoadingCanvas");
         canvasGO.transform.SetParent(m_LoadingGO.transform, false);
+        canvasGO.transform.localPosition = new Vector3(0f, -0.08f, 0f);
 
         var canvas = canvasGO.AddComponent<Canvas>();
         canvas.renderMode = UnityEngine.RenderMode.WorldSpace;
