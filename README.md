@@ -4,6 +4,12 @@ A Unity sample project demonstrating 3D Gaussian Splatting (3DGS) scene renderin
 
 [中文文档](README_cn.md)
 
+## Screenshots
+
+| Scene Selection UI | 3DGS Scene Rendering with Teleport |
+|---|---|
+| ![UI Panel](images/01.jpeg) | ![3DGS Scene](images/02.jpeg) |
+
 ## Overview
 
 This project shows how to load and view LCC-format 3DGS scenes on the PICO Space Pro headset. Key features:

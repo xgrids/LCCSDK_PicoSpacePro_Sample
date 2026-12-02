@@ -2,6 +2,12 @@
 
 基于 Unity 和 XGRIDS LCC SDK 的 3D Gaussian Splatting（3DGS）场景渲染示例，运行在 **PICO Space Pro**（内部代号 Swan）头显设备上，支持设备端本地渲染（非串流）。
 
+## 效果展示
+
+| 场景选择 UI 面板 | 3DGS 场景渲染 + 传送 |
+|---|---|
+| ![UI 面板](images/01.jpeg) | ![3DGS 场景](images/02.jpeg) |
+
 ## 工程简介
 
 本工程演示了如何在 PICO Space Pro 头显上加载和浏览 LCC 格式的 3DGS 场景。核心功能包括：
