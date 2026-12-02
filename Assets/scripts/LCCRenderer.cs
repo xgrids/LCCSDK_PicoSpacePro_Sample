@@ -14,13 +14,17 @@ public class LCCRenderer : MonoBehaviour
     private LCCCore.Renderer m_renderer;
     private bool m_isLoaded;
     private bool m_isLoading;
+    private bool m_hasCollision;
 
-    // 场景加载/卸载完成事件（UITestPanel 通过事件订阅）
+    // 场景加载开始/完成/卸载事件
+    public event Action OnLoadStarted;
     public event Action OnSceneLoaded;
     public event Action OnSceneUnloaded;
 
     public bool IsLoaded => m_isLoaded;
     public bool IsLoading => m_isLoading;
+    public bool HasCollision => m_hasCollision;
+    public LCCManager Manager => m_manager;
 
     private InputDevice m_RightController;
     private bool m_BButtonPrev;
@@ -60,13 +64,15 @@ public class LCCRenderer : MonoBehaviour
         if (m_renderer == null || m_isLoaded || m_isLoading) return;
         m_isLoading = true;
 
+        OnLoadStarted?.Invoke();
+
         string path;
 #if UNITY_EDITOR
         path = m_FilePath;
 #else
         path = $"{Application.persistentDataPath}/LccData/meta.lcc2";
 #endif
-        m_renderer.Load(path, onProgress, onLoaded);
+        m_renderer.Load(path, onProgress, onLoaded, onLoadError);
     }
 
     /// <summary>
@@ -77,6 +83,7 @@ public class LCCRenderer : MonoBehaviour
         if (m_renderer == null || !m_isLoaded) return;
         m_renderer.Unload();
         m_isLoaded = false;
+        m_hasCollision = false;
         Debug.Log("LCC场景已卸载");
         OnSceneUnloaded?.Invoke();
     }
@@ -90,10 +97,17 @@ public class LCCRenderer : MonoBehaviour
     {
         m_manager.SetStartLod(3);
         m_renderer.SetEnvironment(false);
+        m_hasCollision = m_renderer.SetColliderEnable(true);
+        Debug.Log($"Data loaded, collision: {m_hasCollision}");
         m_isLoaded = true;
         m_isLoading = false;
-        Debug.Log("Data loaded");
         OnSceneLoaded?.Invoke();
+    }
+
+    private void onLoadError(string error)
+    {
+        Debug.LogError($"LCC加载失败: {error}");
+        m_isLoading = false;
     }
 
     // 检测右手柄B按钮（secondaryButton）按下

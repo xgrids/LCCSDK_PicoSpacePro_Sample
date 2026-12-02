@@ -77,19 +77,17 @@ public class UITestPanel : MonoBehaviour
         if (statusText != null) statusText.text = $"[{panelName}] Clicked: {id}   (total {m_Clicks})";
         Debug.Log($"[UITestPanel] {panelName} clicked {id}");
 
-        // 点击任意按钮时加载LCC场景
+        // 点击任意按钮时立即隐藏UI面板并加载LCC场景
         if (lccRenderer != null && !lccRenderer.IsLoaded && !lccRenderer.IsLoading)
         {
-            Log("正在加载LCC场景...");
+            if (uiPanelRoot != null) uiPanelRoot.SetActive(false);
             lccRenderer.LoadScene();
         }
     }
 
-    // LCC场景加载完成 → 隐藏UI面板
     private void OnLCCSceneLoaded()
     {
-        Log("LCC场景加载完成，隐藏UI");
-        if (uiPanelRoot != null) uiPanelRoot.SetActive(false);
+        Debug.Log("[UITestPanel] LCC场景加载完成");
     }
 
     // LCC场景卸载完成 → 显示UI面板
