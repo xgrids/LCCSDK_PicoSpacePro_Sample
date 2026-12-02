@@ -1,0 +1,136 @@
+# LCCSDK PICO Space Pro 示例工程
+
+基于 Unity 和 XGRIDS LCC SDK 的 3D Gaussian Splatting（3DGS）场景渲染示例，运行在 **PICO Space Pro**（内部代号 Swan）头显设备上，支持设备端本地渲染（非串流）。
+
+## 工程简介
+
+本工程演示了如何在 PICO Space Pro 头显上加载和浏览 LCC 格式的 3DGS 场景。核心功能包括：
+
+- **UI 场景选择面板** — 6 个按钮，点击任意按钮加载 LCC 场景
+- **LCC 场景渲染** — 通过 LCC SDK 加载 `.lcc2` 格式的 3DGS 数据并渲染
+- **场景卸载与返回** — 在 LCC 场景中按右手柄 **B 按钮** 卸载场景，返回 UI 面板
+- **Overlay UI** — 基于 PXR_Overlay 的合成层 UI，清晰度独立于眼缓冲 RenderScale
+
+### 技术栈
+
+| 项目 | 版本 |
+|---|---|
+| Unity | 6000.0.69f1 |
+| URP | 17.0.4 |
+| LCC SDK (`com.xgrids.lccsdk`) | v2.4.1 |
+| PICO Unity SDK (`com.bytedance.pico.xr`) | Git 引用 |
+| 目标平台 | Android / IL2CPP / ARM64 |
+| 最低 Android SDK | 29 |
+| Application ID | `com.xgrids.PicoSwan` |
+
+### 工程结构
+
+```
+Assets/
+├── Scenes/
+│   └── SampleScene.unity          # 唯一场景
+├── scripts/
+│   ├── LCCRenderer.cs             # LCC 场景加载/卸载，B 按钮检测
+│   ├── DeviceDetector.cs          # 头显设备类型识别
+│   └── UITest/
+│       ├── UITestPanel.cs         # UI 面板逻辑，按钮点击触发加载
+│       ├── OverlayUIPanel.cs      # PXR_Overlay UI 管理（RT 创建、RenderScale 隔离）
+│       └── OverlayUICursor.cs     # Overlay Canvas 手柄光标
+├── Settings/
+│   └── Mobile_RPAsset.asset       # URP 渲染管线配置
+├── UITest/
+│   └── OverlayUI_RT.renderTexture # UI 渲染目标纹理（1100×900）
+└── Texture/
+    └── 01~06.png                  # 按钮贴图
+```
+
+## 使用说明
+
+### 环境准备
+
+1. 安装 **Unity 6000.0.69f1**（通过 Unity Hub）
+2. 获取 **LCC SDK**，放置到本地目录。打开 `Packages/manifest.json`，将 `com.xgrids.lccsdk` 的路径修改为你本地的 SDK 目录：
+   ```json
+   "com.xgrids.lccsdk": "file:你的本地路径/LCCSDK(v2.4.1)"
+   ```
+3. 用 Unity Hub 打开本工程，等待包管理器自动拉取依赖
+
+> - LCC SDK 文档：https://docs.xgrids.cn/zh-cn/07-plugin-sdk/02-unity/latest/10-picosp-dev-guide.html
+> - LCC Unity SDK 下载：https://www.xgrids.cn/support/download/lcc-for-unity?version=6.x
+
+### 准备 LCC 数据
+
+从以下地址下载测试场景数据：https://developer.xgrids.cn/#/download?page=sampledata
+
+> 由于 PICO Space Pro 端侧渲染能力有限，为保证体验，请使用室内场景数据，如：Room Tour、Conference Hall、Apartment、Office Showroom 等小型数据。
+
+设备端运行时从 `persistentDataPath` 读取场景数据：
+
+```bash
+# 将 LCC 数据文件推送到设备
+adb push meta.lcc2 /sdcard/Android/data/com.xgrids.PicoSwan/files/LccData/meta.lcc2
+```
+
+编辑器中运行时，通过 Inspector 中 LCCRenderer 组件的 `m_FilePath` 字段指定本地 `.lcc2` 文件路径。
+
+### 构建与安装
+
+1. Unity 菜单 **File → Build Profiles**，选择 Android 平台
+2. 点击 **Build** 生成 APK（输出至 `Build/picoSwan.apk`）
+3. 安装到设备：
+   ```bash
+   adb install -r Build/picoSwan.apk
+   ```
+
+### 操作流程
+
+1. 启动应用 → 显示 UI 面板（6 个场景按钮）
+2. 点击任意按钮 → 开始加载 LCC 场景，加载完成后 UI 自动隐藏
+3. 浏览 3DGS 场景
+4. 按右手柄 **B 按钮** → 卸载当前场景，UI 面板重新显示
+5. 可反复选择加载不同场景
+
+### 编辑器调试
+
+- 在编辑器中运行时，平台类型自动设为 `PC`，RenderScale 设为 `1.0`
+- 按 **Escape** 键可模拟右手柄 B 按钮的卸载操作
+- 查看设备日志：
+  ```bash
+  adb logcat -s Unity
+  ```
+
+## 注意事项
+
+### LCC SDK 依赖
+
+LCC SDK (`com.xgrids.lccsdk`) 以本地路径引用，**不包含在本仓库中**。使用前必须：
+- 单独获取 SDK 包
+- 修改 `Packages/manifest.json` 中的路径指向本地 SDK 目录
+
+### LCC 数据文件
+
+`.lcc2` 场景数据文件体积较大，不包含在仓库中。运行前需手动推送到设备的 `persistentDataPath/LccData/` 目录。
+
+### 签名配置
+
+本工程的 Android 签名密钥 (`user.keystore`) 已从版本控制中移除。构建时需要：
+- 在工程根目录放置自己的 `user.keystore` 文件
+- 在 Unity 的 **Player Settings → Publishing Settings** 中配置签名信息
+
+### 渲染配置
+
+- 设备端 URP RenderScale 默认为 **0.6**（`LCCRenderer.Start()` 中设置）
+- Overlay UI 使用独立 RenderScale（默认 1.0），不受眼缓冲 RenderScale 影响
+- LCC 渲染器的 Transform 需要 `Rotation.x = -90`、`Scale.x = -1`（LCC 数据为 Z-up 右手坐标系）
+
+### XR 配置
+
+- 当前立体渲染模式为 **MultiPass**（`PXR_Settings.asset` 中 `stereoRenderingModeAndroid: 0`）
+- XR Loader 仅启用 `PXR_Loader`（Android），`OpenXRLoader` 未激活
+- Standalone 平台无 XR Loader 配置
+
+### 场景加载行为
+
+- `LCCRenderer.LoadScene()` 有防重入保护，加载中或已加载状态下不会重复触发
+- `Renderer.Unload()` 释放 GPU 数据但保留实例，支持 Load → Unload → Load 循环复用
+- 加载完成后默认关闭环境 Splat（`SetEnvironment(false)`），起始 LOD 设为 3
