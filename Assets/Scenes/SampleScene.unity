@@ -3926,6 +3926,10 @@ MonoBehaviour:
   m_SmoothSpeed: 5
   m_AngleDeadZone: 20
   m_TextFormat: Loading ... {0}%
+  m_CubeEdge: 0.08
+  m_CubeHeightOffset: 0.12
+  m_CycleDuration: 3
+  m_CubeColor: {r: 0.4, g: 0.75, b: 1, a: 0.85}
   m_VfxSpeed: 0.05
   m_VfxRingWidth: 1
   m_VfxMaxDistance: 60

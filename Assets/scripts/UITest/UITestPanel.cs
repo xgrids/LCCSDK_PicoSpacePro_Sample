@@ -80,7 +80,7 @@ public class UITestPanel : MonoBehaviour
         // 点击任意按钮时立即隐藏UI面板并加载LCC场景
         if (lccRenderer != null && !lccRenderer.IsLoaded && !lccRenderer.IsLoading)
         {
-            if (uiPanelRoot != null) uiPanelRoot.SetActive(false);
+            HideUI();
             lccRenderer.LoadScene();
         }
     }
@@ -90,11 +90,24 @@ public class UITestPanel : MonoBehaviour
         Debug.Log("[UITestPanel] LCC场景加载完成");
     }
 
-    // LCC场景卸载完成 → 显示UI面板
     private void OnLCCSceneUnloaded()
     {
-        Log("LCC场景已卸载，显示UI");
-        if (uiPanelRoot != null) uiPanelRoot.SetActive(true);
+        Debug.Log("[UITestPanel] LCC场景已卸载，显示UI");
+        ShowUI();
+    }
+
+    private void HideUI()
+    {
+        // 禁用整个 Overlay_Panel（Canvas + Camera + Quad + PXR_OverLay 一起关掉）
+        // enableSubmitLayer 在部分 PXR SDK 版本上无效，直接 SetActive 最可靠
+        if (overlayPanel != null)
+            overlayPanel.gameObject.SetActive(false);
+    }
+
+    private void ShowUI()
+    {
+        if (overlayPanel != null)
+            overlayPanel.gameObject.SetActive(true);
     }
 
     // 注意：直接修改 URP Asset，编辑器里运行时改动会保留在资源上
